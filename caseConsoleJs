@@ -1,0 +1,174 @@
+import { LightningElement, wire } from 'lwc';
+
+import getCases
+from '@salesforce/apex/CaseConsoleController.getCases';
+
+import updatePriority
+from '@salesforce/apex/CaseConsoleController.updatePriority';
+
+import { refreshApex }
+from '@salesforce/apex';
+
+import { ShowToastEvent }
+from 'lightning/platformShowToastEvent';
+
+import {
+    notifyRecordUpdateAvailable
+} from 'lightning/uiRecordApi';
+
+import CASE_OBJECT
+from '@salesforce/schema/Case';
+
+import STATUS_FIELD
+from '@salesforce/schema/Case.Status';
+
+import {
+    getObjectInfo,
+    getPicklistValues
+}
+from 'lightning/uiObjectInfoApi';
+
+export default class CaseConsole
+extends LightningElement {
+
+    searchText = '';
+    status = 'All';
+
+    timer;
+    cases = [];
+    error;
+    wiredResult;
+    isLoading = true;
+
+    @wire(getObjectInfo, {
+        objectApiName: CASE_OBJECT
+    })
+    objectInfo;
+
+    @wire(getPicklistValues, {
+        recordTypeId:
+        '$objectInfo.data.defaultRecordTypeId',
+        fieldApiName: STATUS_FIELD
+    })
+    statusValues;
+
+    get statusOptions() {
+
+        let options = [
+            {
+                label: 'All',
+                value: 'All'
+            }
+        ];
+
+        if(this.statusValues.data) {
+
+            options = [
+                ...options,
+                ...this.statusValues.data.values
+            ];
+        }
+
+        return options;
+    }
+
+    @wire(getCases, {
+        searchText: '$searchText',
+        statusFilter: '$status'
+    })
+    wiredCases(result) {
+
+        this.wiredResult = result;
+
+        if(result.data) {
+
+            this.cases = result.data;
+            this.error = undefined;
+            this.isLoading = false;
+        }
+
+        else if(result.error) {
+
+            this.cases = [];
+            this.error =
+                'Unable to load Cases';
+
+            this.isLoading = false;
+        }
+    }
+
+    handleSearch(event) {
+
+        clearTimeout(this.timer);
+
+        const value =
+            event.target.value;
+
+        this.timer =
+            setTimeout(() => {
+
+                this.searchText = value;
+
+            }, 300);
+    }
+
+    handleStatusChange(event) {
+
+        this.status =
+            event.detail.value;
+    }
+
+    async handlePriorityChanged(event) {
+
+        const caseId =
+            event.detail.caseId;
+
+        const newPriority =
+            event.detail.newPriority;
+
+        try {
+
+            await updatePriority({
+                caseId: caseId,
+                priority: newPriority
+            });
+
+            await notifyRecordUpdateAvailable([
+                {
+                    recordId: caseId
+                }
+            ]);
+
+            await refreshApex(
+                this.wiredResult
+            );
+
+            this.dispatchEvent(
+                new ShowToastEvent({
+                    title: 'Success',
+                    message:
+                    'Priority Updated',
+                    variant: 'success'
+                })
+            );
+
+        }
+        catch(error) {
+
+            this.dispatchEvent(
+                new ShowToastEvent({
+                    title: 'Error',
+                    message:
+                    error.body.message,
+                    variant: 'error'
+                })
+            );
+        }
+    }
+
+    get isEmpty() {
+
+        return this.cases &&
+               this.cases.length === 0;
+    }
+}
