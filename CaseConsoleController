@@ -1,0 +1,50 @@
+public with sharing class CaseConsoleController {
+
+    @AuraEnabled(cacheable=true)
+    public static List<Case> getCases(
+        String searchText,
+        String statusFilter
+    ) {
+
+        if(String.isBlank(searchText)) {
+            searchText = '';
+        }
+
+        String searchKey = '%' + searchText + '%';
+
+        String query =
+            'SELECT Id, CaseNumber, Subject, Status, Priority, Contact.Name ' +
+            'FROM Case ' +
+            'WHERE IsClosed = false ' +
+            'AND Subject LIKE :searchKey';
+
+        if(!String.isBlank(statusFilter) &&
+           statusFilter != 'All') {
+
+            query += ' AND Status = :statusFilter';
+        }
+
+        query +=
+            ' ORDER BY LastModifiedDate DESC LIMIT 200';
+
+        return Database.query(query);
+    }
+
+    @AuraEnabled
+    public static void updatePriority(
+        Id caseId,
+        String priority
+    ) {
+
+        Case c = [
+            SELECT Id, Priority
+            FROM Case
+            WHERE Id = :caseId
+            LIMIT 1
+        ];
+
+        c.Priority = priority;
+
+        update c;
+    }
+}
