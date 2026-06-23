@@ -1,0 +1,35 @@
+<template>
+
+    <lightning-card
+        title={caseRecord.CaseNumber}
+        class="slds-m-around_small">
+
+        <div class="slds-p-around_medium">
+
+            <p>
+                <strong>Subject:</strong>
+                {caseRecord.Subject}
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                {caseRecord.Status}
+            </p>
+
+            <p>
+                <strong>Contact:</strong>
+                {contactName}
+            </p>
+
+            <lightning-combobox
+                label="Priority"
+                value={caseRecord.Priority}
+                options={priorityOptions}
+                onchange={handleChange}>
+            </lightning-combobox>
+
+        </div>
+
+    </lightning-card>
+
+</template>
